@@ -9,5 +9,5 @@
 7. Definir como contabilizar pesquisas associadas a mais de um distrito sanitário.
 8. Confirmar como será feita a associação da pesquisa à Diretoria/área da SMS.
 9. Confirmar qual campo definirá o ano do filtro.
-10. Confirmar a forma técnica de atualização do dashboard a partir do Excel.
+10. Validar o intervalo de sincronização com o Google Sheets na hospedagem escolhida.
 11. Confirmar a forma de representação de Linha de Pesquisa.

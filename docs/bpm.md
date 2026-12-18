@@ -1,6 +1,6 @@
 # Mapeamento de Processos de Negócio (BPM)
 
-## Processo atual — AS-IS
+## Processo original — AS-IS
 
 O acompanhamento das pesquisas é realizado a partir de uma planilha Excel. A escola alimenta e atualiza os registros diariamente, conforme o andamento das pesquisas.
 
@@ -13,9 +13,9 @@ Fluxo resumido:
 
 A análise consolidada depende atualmente da consulta direta à planilha.
 
-## Processo futuro — TO-BE
+## Processo com o painel — TO-BE
 
-O processo proposto mantém a planilha como fonte operacional e acrescenta uma camada de validação, processamento e publicação mensal no dashboard.
+O processo proposto mantém a planilha como fonte operacional e acrescenta uma camada de validação, processamento e publicação automática no dashboard.
 
 ### Raias BPMN
 
@@ -28,17 +28,17 @@ O processo proposto mantém a planilha como fonte operacional e acrescenta uma c
 
 **Escola / Responsável pela Base**
 - Receber informações das pesquisas.
-- Registrar pesquisa na planilha Excel.
+- Registrar pesquisa no Google Sheets.
 - Atualizar diariamente os dados da pesquisa.
 
 **Responsável pelo Dashboard**
-- Mensalmente obter a planilha atualizada.
+- Acompanhar a sincronização automática.
 - Verificar consistência e completude.
 - Se houver inconsistência, solicitar correção.
-- Se os dados estiverem consistentes, liberar processamento.
+- Conferir os totais do painel após a sincronização.
 
 **Sistema / Dashboard**
-- Importar os dados.
+- Ler a aba configurada pela API do Google Sheets.
 - Classificar pesquisas por situação.
 - Calcular os indicadores gerais.
 - Gerar visualizações das pesquisas em execução.
@@ -56,4 +56,4 @@ O processo proposto mantém a planilha como fonte operacional e acrescenta uma c
 O gateway exclusivo "Dados consistentes?" possui duas saídas:
 
 - **Não:** retorna para correção da planilha pela Escola / Responsável pela Base.
-- **Sim:** segue para importação e processamento pelo Sistema / Dashboard.
+- **Sim:** segue para processamento pelo Sistema / Dashboard.

@@ -29,8 +29,7 @@ export function DialogoSobreDados({ ref, atualizadoEm }) {
 
         <dl className="mt-4 space-y-4 text-sm leading-relaxed">
           <Item termo="Fonte">
-            Planilha de registro de pesquisas mantida pela Escola, sincronizada automaticamente com o painel ou
-            importada pelo responsável.{atualizadoEm && ` Última atualização em ${formatarDataHora(atualizadoEm)}.`}
+            A Escola mantém o registro de pesquisas no Google Sheets. O painel consulta os dados sincronizados automaticamente.{atualizadoEm && ` Última atualização em ${formatarDataHora(atualizadoEm)}.`}
           </Item>
           <Item termo="Situação das pesquisas">
             Quando a coluna “Situação” traz um valor padronizado (Em análise, Em execução, Finalizada ou
@@ -60,8 +59,7 @@ export function DialogoSobreDados({ ref, atualizadoEm }) {
             reservado, sem nenhum dado da pesquisa, não são contadas.
           </Item>
           <Item termo="Privacidade">
-            Nomes, e-mails, títulos e anotações da planilha não são publicados: são descartados no computador de
-            quem faz a importação, antes do envio.
+            A sincronização descarta as colunas de nomes, e-mails, títulos e anotações antes de publicar os dados.
           </Item>
         </dl>
 

@@ -7,13 +7,6 @@ const OBRIGATORIAS = COLUNAS.filter((coluna) => coluna.uso !== 'descartada')
 /** O cabeçalho pode vir abaixo de algumas linhas de título. */
 const LINHAS_ANTES_DO_CABECALHO = 10
 
-/** Lê o arquivo .xlsx no navegador; nada é enviado ao servidor nesta etapa. */
-export async function lerPlanilha(arquivo) {
-  const { default: lerXlsx } = await import('read-excel-file/browser')
-  const abas = await lerXlsx(arquivo)
-  return extrairRegistros(abas.map(({ sheet, data }) => ({ nome: sheet, linhas: data })))
-}
-
 /**
  * Localiza, em cada aba, a linha de cabeçalho com as colunas do modelo (pelo
  * nome, em qualquer ordem) e devolve as linhas seguintes com essas colunas

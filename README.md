@@ -1,110 +1,107 @@
 # Dashboard de Pesquisas da SMS
 
-Projeto para desenvolvimento de um dashboard público de acompanhamento das pesquisas vinculadas à Secretaria Municipal de Saúde (SMS).
+Painel público da Secretaria Municipal de Saúde. Exibe pesquisas cadastradas, em execução e finalizadas, com filtros por ano e mês. A Escola mantém os registros no Google Sheets. O painel é somente para consulta.
 
-## Objetivo
+## Escolha a hospedagem
 
-Disponibilizar, no site da SMS, uma visão consolidada das pesquisas cadastradas, em execução e finalizadas, utilizando a planilha de registro de pesquisas (Google Sheets ou Excel) como fonte principal de dados.
+| Opção | Como os dados chegam ao painel | Por onde começar |
+| --- | --- | --- |
+| GitHub Pages e Actions, sem Cloudflare | O Actions consulta a API do Google Sheets e publica o site com um arquivo JSON filtrado. O agendamento na branch padrão solicita duas atualizações por hora. | Faça os passos 2 e 3 e siga o [guia do GitHub Pages](docs/deploy.md). Dispensa instalação local. |
+| Cloudflare Workers e KV | O Worker serve o site, consulta a API do Google Sheets a cada cinco minutos e guarda a última base válida. | Siga os passos 1 a 5 abaixo. |
 
-## Público-alvo
+O navegador verifica a base a cada minuto enquanto a aba está visível. A publicação pelo Pages também pode usar um Worker já hospedado. Se estiver atualizando uma instalação, leia as [orientações de migração](docs/sincronizacao.md) antes de trocar a fonte.
 
-O dashboard será acessível ao público em geral, com uso esperado principalmente por servidores da SMS.
+## 1. Preparar o computador para a Cloudflare
 
-- Acesso público
-- Sem login
-- Mesmas informações para todos os usuários
-- Sem dados pessoais, sensíveis ou confidenciais
+Instale [Git](https://git-scm.com/downloads) e [Node.js 24](https://nodejs.org/) com npm. Tenha acesso a uma [conta Cloudflare](https://dash.cloudflare.com/) e a um projeto no [Google Cloud](https://console.cloud.google.com/). Os comandos abaixo usam Bash, disponível também no Git Bash para Windows.
 
-## Fonte e atualização dos dados
+```bash
+git clone --branch dev https://github.com/dashboardsms/dashboard-pesquisas-sms.git
+cd dashboard-pesquisas-sms/frontend
+node --version
+npm ci
+npm test
+npm run lint
+```
 
-- Fonte: planilha de registro de pesquisas, no Google Sheets (sincronizada) ou em Excel (importada)
-- Alimentação da planilha: diária
-- Responsável pela alimentação: Escola
-- Atualização do dashboard: automática, de 5 a 15 minutos depois de cada alteração na planilha do Google Sheets ([sincronização](docs/sincronizacao.md)), ou pela importação manual do Excel em `/importar`. A RN05 admite atualização mensal.
+Mantenha o terminal em `frontend/` para os próximos passos. Os testes usam dados fictícios e dispensam credenciais.
 
-## Indicadores principais
+## 2. Preparar a planilha
 
-1. Total de pesquisas cadastradas
-2. Total de pesquisas em execução
-3. Total de pesquisas finalizadas
+1. Abra uma planilha nativa do Google Sheets. Para começar do zero, copie a linha de cabeçalhos em [Formato dos dados](docs/dados/README.md) e cole em A1. Inclua ao menos uma pesquisa válida.
+2. Em **Arquivo → Configurações**, escolha a localidade Brasil. Formate as datas como `DD/MM/AAAA` e os números de protocolo como texto simples.
+3. Selecione a aba desejada e copie o endereço da barra do navegador, incluindo o `gid`. Exemplo de formato válido é `https://docs.google.com/spreadsheets/d/ID_DA_PLANILHA/edit#gid=0`. Sem `gid`, o painel lê a primeira aba.
+4. Revise os campos exibidos, especialmente instituição, programa, distrito e unidade. Qualquer pessoa pode consultar o JSON publicado, inclusive os registros individuais que alimentam os gráficos. Não coloque dados pessoais nesses campos.
 
-## Visualizações previstas
+## 3. Autorizar a leitura no Google Cloud
 
-As visualizações analíticas deverão considerar prioritariamente as pesquisas em execução:
+1. Selecione o projeto no console e [ative a Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
+2. Abra [IAM e administrador → Contas de serviço](https://console.cloud.google.com/iam-admin/serviceaccounts). Crie uma conta exclusiva para o painel, por exemplo `painel-sms`. Não é necessário conceder papéis no projeto.
+3. Abra a conta criada e copie o e-mail que termina em `iam.gserviceaccount.com`. No Google Sheets, clique em **Compartilhar** e adicione esse e-mail como **Leitor**. Mantenha o acesso geral **Restrito**.
+4. Na conta de serviço, abra **Chaves → Adicionar chave → Criar nova chave → JSON**. Guarde o arquivo fora do repositório, por exemplo em `$HOME/painel-sms.json`. Se a organização bloquear a criação de chaves, solicite ao administrador uma credencial permitida para esta integração.
 
-- Por Instituição de Ensino Superior (IES)
-- Por Programa
-- Por Linha de Pesquisa
-- Por área da SMS
-- Por Natureza da Pesquisa
-- Por Distrito Sanitário
-- Por Unidade de Saúde
+Para hospedar sem Cloudflare, continue no [guia do GitHub Pages](docs/deploy.md).
 
-## Filtros
+**Proteja a chave.** Não a envie ao GitHub, ao diretório `public/`, a variáveis `VITE_*` nem ao navegador. A conta tem acesso ao arquivo inteiro, mesmo que o painel consulte apenas uma aba. Se necessário, use uma planilha separada contendo só os campos indispensáveis.
 
-- Ano
+## 4. Criar o armazenamento e publicar na Cloudflare
 
-## Escopo funcional
+No terminal em `frontend/`, autentique-se e confirme a conta que receberá a aplicação.
 
-O dashboard terá finalidade de consulta e visualização. Não estão previstas autenticação, edição de dados pelo dashboard, exportação de dados ou geração de relatórios.
+```bash
+npx wrangler login
+npx wrangler whoami
+npx wrangler kv namespace create DADOS
+```
 
-## Identidade visual
+Copie o `id` retornado pelo último comando. Edite [frontend/wrangler.jsonc](frontend/wrangler.jsonc) antes de publicar.
 
-O dashboard deverá seguir a identidade institucional do Município e da Secretaria Municipal de Saúde.
+- Em `kv_namespaces`, substitua o `id` existente pelo seu. Mantenha o nome do binding `DADOS`. Em uma atualização da mesma instalação, reutilize o namespace atual.
+- Em `name`, escolha um nome livre na conta. Para testar a `dev` sem afetar um painel existente, use outro nome, como `dashboard-pesquisas-sms-dev`, e outro namespace.
+- Em `vars.ORIGENS_PERMITIDAS`, use `""` se o site e a API ficarem no mesmo Worker. Para servir o site também em outro domínio, veja [GitHub Pages](docs/deploy.md).
 
-## Prazo
+Salve o arquivo e execute os comandos abaixo. No primeiro deploy, conclua o cadastro do subdomínio `workers.dev` se o Wrangler solicitar. Copie a URL que ele mostrar.
 
-Entrega prevista: **15/11/2026**.
+```bash
+npm run deploy
+npx wrangler secret put URL_PLANILHA
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < "$HOME/painel-sms.json"
+```
+
+Quando o segundo comando pedir o valor, cole o link da aba sem aspas. Ajuste o caminho do último comando para o JSON baixado no passo 3. Os dois segredos pertencem ao Worker. Se preferir, cadastre-os em **Workers & Pages → seu Worker → Settings → Variables and Secrets** como **Secret**, usando o JSON completo no segundo campo.
+
+## 5. Conferir a primeira atualização
+
+1. Abra a URL do Worker. Até a primeira execução bem-sucedida, o painel mostra “Aguardando a primeira sincronização com o Google Sheets”. O agendamento pode levar alguns minutos para ser ativado.
+2. Execute `npx wrangler tail` e acompanhe o próximo ciclo. Procure a contagem de pesquisas publicadas. Use `Ctrl+C` para sair.
+3. Acesse `https://SEU-WORKER.SEU-SUBDOMINIO.workers.dev/api/dados`, substituindo o domínio pelo recebido. Confira `atualizadoEm` e `pesquisas`. Compare os totais com a aba selecionada.
+4. Em uma planilha de teste, altere uma situação e confira o indicador após o próximo ciclo. Sem mudanças nos dados públicos, o horário permanece igual.
+
+Para atualizar o código, rode `npm ci` e `npm run deploy` em `frontend/` com a configuração da instalação. Para atualizar os dados, basta editar o Google Sheets.
+
+## Problemas comuns
+
+| Sintoma | O que conferir |
+| --- | --- |
+| Erro de namespace no deploy | Confira a conta em `wrangler whoami` e o ID em `kv_namespaces`. |
+| `/api/dados` responde 404 | Ainda não há uma base sincronizada. Verifique o Cron Trigger e os logs do Worker. |
+| Autenticação do Google falha | Confira o JSON completo, a validade da chave e os dois segredos no Worker correto. |
+| Google Sheets responde 403 ou 404 | Confira a API no projeto, o endereço da planilha e o compartilhamento com o `client_email` do JSON. |
+| Aba vazia ou cabeçalho inválido | Confira o `gid` e os [nomes das colunas](docs/dados/README.md) nas dez primeiras linhas. A última base válida é preservada. |
+| Site abre sem dados no GitHub Pages | Verifique `API_URL` e `ORIGENS_PERMITIDAS` e refaça a publicação do frontend. |
 
 ## Documentação
 
-- [Levantamento de requisitos](docs/levantamento-requisitos.md)
-- [Mapeamento de processos - BPM](docs/bpm.md)
-- [Diagrama de Caso de Uso](docs/casos-de-uso.md)
-- [Regras de negócio](docs/regras-de-negocio.md)
-- [Pendências para validação](docs/pendencias-validacao.md)
-- [Protótipo e identidade visual](docs/prototipo/README.md)
-- [Dados e modelo da planilha](docs/dados/README.md)
-- [Aplicação (React + JavaScript + Tailwind + Cloudflare Workers)](frontend/README.md)
-- [Publicação e importação da planilha](docs/deploy.md)
-- [Sincronização com o Google Sheets](docs/sincronizacao.md)
-- [Arquitetura (diagrama de contêineres C4) e atualização dos dados](docs/arquitetura.md)
+- [Teste local e estrutura do código](frontend/README.md)
+- [Sincronização, privacidade e migração da versão anterior](docs/sincronizacao.md)
+- [Arquitetura](docs/arquitetura.md) e [hospedagem no GitHub Pages](docs/deploy.md)
+- [Requisitos](docs/levantamento-requisitos.md), [processos](docs/bpm.md), [casos de uso](docs/casos-de-uso.md) e [regras de negócio](docs/regras-de-negocio.md)
+- [Pendências de validação](docs/pendencias-validacao.md) e [identidade visual](docs/prototipo/README.md)
 
-## Publicação
+## Créditos
 
-A aplicação roda no plano gratuito da Cloudflare Workers: painel público em `/` e importação da planilha (com senha) em `/importar`. O painel também é publicado no GitHub Pages (<https://dashboardsms.github.io/dashboard-pesquisas-sms/>), buscando os dados na API do Worker. O passo a passo, feito só pelo navegador, está em [docs/deploy.md](docs/deploy.md).
+Desenvolvido por **Bárbara, Jhulie, Helder e Lucas**.
 
-Com a sincronização ligada, um workflow do GitHub Actions confere a planilha do Google Sheets a cada 5 minutos e, quando ela muda, publica os dados na mesma API usada pela importação. O painel aberto busca os dados de novo a cada minuto. Configuração e testes: [docs/sincronizacao.md](docs/sincronizacao.md).
+Universidade Federal de Goiás (UFG) · PET-Saúde – Informação e Saúde Digital
 
-## Desenvolvimento local
-
-```bash
-cp .env.example frontend/.dev.vars                     # preencha as variáveis
-cd frontend && npm install && npm run dev              # painel + API + KV local em http://localhost:5173
-node --env-file=frontend/.dev.vars src/sincronizar.js  # na raiz, em outro terminal: sincroniza a planilha uma vez
-```
-
-Detalhes em [frontend/README.md](frontend/README.md) e [docs/sincronizacao.md](docs/sincronizacao.md#no-computador-sem-mexer-na-produção).
-
-## Estrutura do repositório
-
-```text
-dashboard-pesquisas-sms/
-├── README.md
-├── .env.example       # variáveis: link da planilha, senha da importação e endereço da API
-├── docs/
-│   ├── levantamento-requisitos.md
-│   ├── bpm.md
-│   ├── casos-de-uso.md
-│   ├── regras-de-negocio.md
-│   ├── pendencias-validacao.md
-│   ├── deploy.md
-│   ├── sincronizacao.md
-│   ├── arquitetura.md
-│   ├── dados/         # modelo da planilha
-│   ├── diagramas/     # BPMN e caso de uso
-│   └── prototipo/     # identidade visual
-├── frontend/          # aplicação: painel, importação da planilha e API (Cloudflare Workers)
-├── src/               # sincronização com o Google Sheets (roda no GitHub Actions)
-└── .github/workflows/ # deploy no GitHub Pages e sincronização agendada
-```
+[Marca institucional da UFG](https://ufg.br/p/51425-marca-ufg)

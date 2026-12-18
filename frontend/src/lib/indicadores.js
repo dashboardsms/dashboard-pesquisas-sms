@@ -71,7 +71,7 @@ export function distribuir(pesquisas, extrair, ordem) {
 
 /**
  * Mantém as `limite` categorias mais frequentes e soma as demais em `rotulo`,
- * junto com o que já veio agrupado com esse nome da importação. Só para campos
+ * junto com o que já veio agrupado com esse nome da sincronização. Só para campos
  * de valor único, em que as proporções podem ser somadas.
  */
 export function agruparExcedentes(itens, limite, rotulo) {

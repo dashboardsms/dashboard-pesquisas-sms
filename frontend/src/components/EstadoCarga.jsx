@@ -1,5 +1,4 @@
 import { FileSpreadsheet, LoaderCircle, TriangleAlert } from 'lucide-react'
-import { ROTA_IMPORTACAO } from '../lib/rotas.js'
 
 export function EstadoCarga({ status }) {
   return (
@@ -22,13 +21,7 @@ export function EstadoCarga({ status }) {
       {status === 'vazia' && (
         <>
           <FileSpreadsheet className="size-8 text-neutral-400" aria-hidden />
-          <p>Nenhuma planilha foi importada ainda.</p>
-          <a
-            href={ROTA_IMPORTACAO}
-            className="rounded-md bg-marca-500 px-4 py-2 text-sm font-medium text-white hover:bg-marca-550 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-450"
-          >
-            Importar planilha
-          </a>
+          <p>Aguardando a primeira sincronização com o Google Sheets.</p>
         </>
       )}
     </div>

@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - main
+      - dev
     paths:
       - 'frontend/**'
       - '.github/workflows/deploy-pages.yml'
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,10 +19,14 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    # Na dev, a publicação por push precisa ser indicada na mensagem do commit.
+    if: >-
+      (github.event_name != 'schedule' || vars.DADOS_ESTATICOS == 'true') &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[publicar]'))
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,18 +49,28 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
-      # Só o frontend vai para o Pages; a API fica no Worker da Cloudflare.
-      # API_URL é uma variável do repositório (Settings → Secrets and variables → Actions → Variables).
+      - name: Testar conversão e API
+        run: npm test
+
       - name: Build
-        run: npm run build
+        run: |
+          if [ "$VITE_DADOS_ESTATICOS" != "true" ] && [ -z "$VITE_API_URL" ]; then
+            echo "Configure API_URL ou habilite DADOS_ESTATICOS."
+            exit 1
+          fi
+          npm run build
         env:
           GITHUB_PAGES: 'true'
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_API_URL: ${{ vars.API_URL }}
+          VITE_DADOS_ESTATICOS: ${{ vars.DADOS_ESTATICOS }}
 
-      # O Pages não conhece as rotas da SPA: /importar cai no 404.html, que é o próprio app.
-      - name: SPA fallback
-        run: cp dist/index.html dist/404.html
+      - name: Gerar dados públicos a partir do Google Sheets
+        if: vars.DADOS_ESTATICOS == 'true'
+        run: node scripts/gerarDados.js
+        env:
+          URL_PLANILHA: ${{ secrets.URL_PLANILHA }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

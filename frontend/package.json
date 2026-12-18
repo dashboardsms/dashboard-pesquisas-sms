@@ -8,14 +8,15 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "npm run build && vite preview",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "jose": "^6.3.1",
     "lucide-react": "^1.52.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "read-excel-file": "^9.3.10",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {

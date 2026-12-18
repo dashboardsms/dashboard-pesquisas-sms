@@ -1,6 +1,6 @@
 /**
  * Colunas da planilha "Registro pesquisas", na ordem exata do modelo
- * (docs/dados/Registro pesquisas 2026 template.xlsx). A importação localiza cada coluna
+ * (docs/dados/Registro pesquisas 2026 template.xlsx). A sincronização localiza cada coluna
  * pelo cabeçalho, em qualquer ordem; maiúsculas, acentos e espaços extras não importam.
  * As colunas descartadas podem faltar; as demais são obrigatórias.
  *
@@ -8,7 +8,7 @@
  * - painel: alimenta os indicadores e gráficos;
  * - situacao: lida só para classificar a situação da pesquisa;
  * - apoio: usada na leitura (ano de reserva, duplicidades), mas não publicada;
- * - descartada: nunca sai do navegador (dados pessoais ou anotações internas).
+ * - descartada: não é publicada (dados pessoais ou anotações internas).
  */
 export const COLUNAS = [
   { letra: 'A', cabecalho: 'Data de protocolo', campo: 'dataProtocolo', uso: 'painel' },

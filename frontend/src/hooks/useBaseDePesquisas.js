@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { carregarBase } from '../data/api.js'
 
-/** A base pode mudar com o painel aberto (sincronização com o Google Sheets ou nova importação). */
+/** A base pode mudar com o painel aberto (sincronização com o Google Sheets). */
 const INTERVALO_ATUALIZACAO_MS = 60_000
 
 export function useBaseDePesquisas() {

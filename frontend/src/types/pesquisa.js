@@ -38,7 +38,7 @@ export const NATUREZAS = [
  * registrar a hora trazem só a data ('AAAA-MM-DD').
  */
 
-/** Categorias que reúnem valores agrupados na importação ou somados nos gráficos. */
+/** Categorias que reúnem valores agrupados na sincronização ou somados nos gráficos. */
 export const OUTRAS_INSTITUICOES = 'Outras instituições'
 export const OUTROS_PROGRAMAS = 'Outros programas'
 export const TODOS_DISTRITOS = 'Todos os distritos'

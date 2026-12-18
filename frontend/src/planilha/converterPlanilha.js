@@ -22,7 +22,7 @@ import {
 /**
  * Converte as linhas lidas da planilha em pesquisas publicáveis. Só os campos
  * agregáveis são mantidos; nomes, e-mails, títulos e anotações são descartados
- * aqui, antes de qualquer envio.
+ * aqui, antes da gravação no KV.
  */
 export function converterPlanilha(leitura, anoAtual = new Date().getFullYear()) {
   const avisos = criarAvisos()
@@ -36,14 +36,14 @@ export function converterPlanilha(leitura, anoAtual = new Date().getFullYear()) 
   if (leitura.colunasExtras.length > 0) {
     avisos.adicionar(
       'Colunas fora do modelo foram ignoradas',
-      'A importação lê apenas as colunas do modelo, localizadas pelo nome do cabeçalho.',
+      'A sincronização lê apenas as colunas do modelo, localizadas pelo nome do cabeçalho.',
       leitura.colunasExtras,
     )
   }
   if (leitura.colunasAusentes.length > 0) {
     avisos.adicionar(
       'Colunas do modelo não encontradas',
-      'Não são usadas no painel; a importação seguiu sem elas.',
+      'Não são usadas no painel; a sincronização seguiu sem elas.',
       leitura.colunasAusentes,
     )
   }
@@ -266,7 +266,7 @@ function removerReservados(registros, avisos) {
     if (reservado) {
       avisos.adicionar(
         'Protocolo reservado sem dados da pesquisa',
-        'A linha só tem o número de protocolo (sem data, título, instituição, programa e natureza) e não foi importada.',
+        'A linha só tem o número de protocolo (sem data, título, instituição, programa e natureza) e não foi incluída.',
         [`${registro.aba}, linha ${registro.linha}${textoCelula(registro.numeroProtocolo) ? ` — ${textoCelula(registro.numeroProtocolo)}` : ''}`],
       )
     }
@@ -281,7 +281,7 @@ function removerDuplicados(registros, avisos) {
   for (const registro of registros) {
     const protocolo = chaveProtocolo(registro)
     if (!protocolo) {
-      avisos.adicionar('Sem número de protocolo', 'A linha foi importada, mas não pode ser conferida contra duplicidades.', [
+      avisos.adicionar('Sem número de protocolo', 'A linha foi incluída, mas não pode ser conferida contra duplicidades.', [
         `${registro.aba}, linha ${registro.linha}`,
       ])
       continue

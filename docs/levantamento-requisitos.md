@@ -14,10 +14,10 @@ O projeto tem como objetivo desenvolver um dashboard público para acompanhament
 
 ## Fonte de dados
 
-- Formato: Excel.
+- Formato: Google Sheets.
 - Responsável pela alimentação: Escola.
 - Frequência de alimentação: diária.
-- Frequência de atualização do dashboard: mensal.
+- Frequência de atualização do dashboard: automática, conforme a hospedagem.
 
 ## Requisitos funcionais
 
@@ -32,15 +32,15 @@ O projeto tem como objetivo desenvolver um dashboard público para acompanhament
 - RF09: Exibir pesquisas por Natureza da Pesquisa.
 - RF10: Exibir pesquisas por Distrito Sanitário.
 - RF11: Exibir pesquisas por Unidade de Saúde.
-- RF12: Atualizar os dados do dashboard mensalmente.
+- RF12: Sincronizar os dados do dashboard com o Google Sheets.
 - RF13: Disponibilizar o dashboard no site da SMS.
 
 ## Requisitos não funcionais
 
 - RNF01: O dashboard deverá ser público e não exigir autenticação.
 - RNF02: Todos os usuários terão o mesmo nível de visualização.
-- RNF03: A fonte principal será uma planilha Excel.
-- RNF04: A atualização pública poderá ocorrer mensalmente.
+- RNF03: A única fonte será uma planilha consultada pela API do Google Sheets.
+- RNF04: Uma falha de sincronização deverá preservar a última base válida.
 - RNF05: O dashboard não deverá expor dados pessoais, sensíveis ou confidenciais.
 - RNF06: A interface deverá seguir a identidade visual do Município e da SMS.
 - RNF07: Recomenda-se responsividade para computador, tablet e celular.
