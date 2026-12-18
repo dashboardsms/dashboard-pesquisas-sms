@@ -78,6 +78,6 @@ Para uma planilha **já compartilhada por link e que só contenha informações 
 
 Desenvolvido por **Bárbara, Jhulie, Helder e Lucas**.
 
-Universidade Federal de Goiás (UFG) · PET-Saúde – Informação e Saúde Digital
+Universidade Federal de Goiás (UFG) · PET-Saúde – Informação e Saúde Digital · Prefeitura de Goiânia
 
 [Marca institucional da UFG](https://ufg.br/p/51425-marca-ufg)

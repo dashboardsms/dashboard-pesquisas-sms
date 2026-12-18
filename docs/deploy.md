@@ -15,4 +15,4 @@ O ambiente `github-pages` deve autorizar a branch de produção. Em **Settings �
 
 O agendamento pode atrasar. Em repositórios públicos, o GitHub pode suspendê-lo após 60 dias de inatividade. Para reativar, abra **Actions**, selecione o workflow e use **Enable workflow**. Consulte a [documentação de agendamentos](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
-Antes de divulgar, abra o link do job de deploy e confirme o carregamento de `dados.json`, dos indicadores e das duas marcas no rodapé.
+Antes de divulgar, abra o link do job de deploy e confirme o carregamento de `dados.json`, dos indicadores e das três marcas no rodapé.
