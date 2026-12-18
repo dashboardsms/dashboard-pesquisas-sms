@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, verify } from 'node:crypto'
 import test from 'node:test'
 import { COLUNAS } from '../src/planilha/estrutura.js'
-import worker from '../worker/index.js'
-import { CHAVE_BASE } from '../worker/sincronizar.js'
+import { obterPesquisas } from '../scripts/sincronizar.js'
+import { lerPlanilhaGoogle } from '../scripts/planilhaGoogle.js'
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
 const dados = {
@@ -12,22 +12,12 @@ const dados = {
   distritoSanitario: 'Sul', unidadeSaude: 'Unidade A', programa: 'Medicina', natureza: 'Graduação',
 }
 const linhas = [COLUNAS.map(c => c.cabecalho), COLUNAS.map(c => dados[c.campo] ?? '')]
-const req = (method) => new Request('https://teste.example/api/dados', {
-  method, headers: { Origin: 'https://painel.example' },
-})
-
 function ambiente() {
-  const kv = new Map([['base', 'legado']])
   return {
     URL_PLANILHA: 'https://docs.google.com/spreadsheets/d/exemplo/edit#gid=0',
     GOOGLE_SERVICE_ACCOUNT_JSON: JSON.stringify({
       client_email: 'teste@example.org', private_key: privateKey.export({ format: 'pem', type: 'pkcs8' }),
     }),
-    ORIGENS_PERMITIDAS: 'https://painel.example',
-    DADOS: {
-      get: async (k, tipo) => tipo === 'json' ? JSON.parse(kv.get(k) ?? 'null') : kv.get(k),
-      put: async (k, valor) => kv.set(k, valor),
-    },
   }
 }
 
@@ -51,50 +41,47 @@ function simularGoogle(t, valores, gid = 0) {
   })
 }
 
-test('API somente leitura, mesmo com a base antiga', async () => {
-  const env = ambiente()
-  assert.equal((await worker.fetch(req('GET'), env)).status, 404)
-  for (const method of ['PUT', 'POST', 'PATCH', 'DELETE']) {
-    const resposta = await worker.fetch(req(method), env)
-    assert.equal(resposta.status, 405)
-    assert.equal(resposta.headers.get('Allow'), 'GET, OPTIONS')
-  }
-  const cors = await worker.fetch(req('OPTIONS'), env)
-  assert.equal(cors.headers.get('Access-Control-Allow-Methods'), 'GET')
-  assert.equal(cors.headers.get('Access-Control-Allow-Origin'), env.ORIGENS_PERMITIDAS)
-  assert.equal(await env.DADOS.get(CHAVE_BASE), undefined)
-})
-
-test('sincroniza a aba zero, filtra dados privados e não regrava conteúdo idêntico', async t => {
+test('consulta a aba pelo gid e cria uma base sem identificação pessoal', async t => {
   simularGoogle(t, linhas)
-  const env = ambiente()
-  const gravar = t.mock.method(env.DADOS, 'put')
-  await worker.scheduled({}, env)
-  const resposta = await worker.fetch(req('GET'), env)
-  const base = await resposta.json()
-  assert.equal(base.pesquisas.length, 1)
-  assert.equal(base.pesquisas[0].situacao, 'em_execucao')
-  assert.equal(base.pesquisas[0].mes, 5)
-  assert.doesNotMatch(JSON.stringify(base), /Título interno|Nome privado|privado@|01\/2025|private_key/)
-  await worker.scheduled({}, env)
-  assert.equal(gravar.mock.callCount(), 1)
+  const pesquisas = await obterPesquisas(ambiente())
+  assert.equal(pesquisas.length, 1)
+  assert.equal(pesquisas[0].situacao, 'em_execucao')
+  assert.equal(pesquisas[0].mes, 5)
+  assert.doesNotMatch(JSON.stringify(pesquisas), /Título interno|Nome privado|privado@|01\/2025|private_key/)
 })
 
 test('sem gid, consulta o identificador da primeira aba', async t => {
   simularGoogle(t, linhas, 32)
   const env = ambiente()
   env.URL_PLANILHA = env.URL_PLANILHA.split('#')[0]
-  await worker.scheduled({}, env)
-  assert.ok(await env.DADOS.get(CHAVE_BASE))
+  assert.equal((await obterPesquisas(env)).length, 1)
+})
+
+test('mantém a leitura do Google Sheets compartilhado e preserva caracteres especiais', async t => {
+  const env = ambiente()
+  delete env.GOOGLE_SERVICE_ACCOUNT_JSON
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(String(url), 'https://docs.google.com/spreadsheets/d/exemplo/export?format=csv&gid=0')
+    return new Response('a,b\r\n"campo, 1","linha\n2"', { headers: { 'content-type': 'text/csv' } })
+  })
+  assert.deepEqual(await lerPlanilhaGoogle(env), [['a','b'], ['campo, 1','linha\n2']])
+})
+
+test('não tenta leitura anônima quando a credencial está inválida', async t => {
+  const consulta = t.mock.method(globalThis, 'fetch', () => { throw new Error('Não deveria consultar') })
+  await assert.rejects(obterPesquisas({ ...ambiente(), GOOGLE_SERVICE_ACCOUNT_JSON: '{}' }), /conta de serviço/)
+  assert.equal(consulta.mock.callCount(), 0)
+})
+
+test('rejeita endereços externos e identificador de aba inválido', async () => {
+  await assert.rejects(lerPlanilhaGoogle({ URL_PLANILHA: 'https://example.org/spreadsheets/d/id' }), /URL_PLANILHA/)
+  await assert.rejects(lerPlanilhaGoogle({ URL_PLANILHA: ambiente().URL_PLANILHA + 'x' }), /gid/)
 })
 
 for (const [caso, valores] of [['acesso negado', new Response(null, { status: 403 })], ['aba vazia', []],
   ['cabeçalho inválido', [['outro']]], ['sem registros', [linhas[0]]]]) {
-  test('preserva a última base em caso de ' + caso, async t => {
+  test('bloqueia a publicação em caso de ' + caso, async t => {
     simularGoogle(t, valores)
-    const env = ambiente()
-    await env.DADOS.put(CHAVE_BASE, '{"pesquisas":[]}')
-    await assert.rejects(worker.scheduled({}, env))
-    assert.equal(await env.DADOS.get(CHAVE_BASE), '{"pesquisas":[]}')
+    await assert.rejects(obterPesquisas(ambiente()))
   })
 }

@@ -22,7 +22,7 @@ import {
 /**
  * Converte as linhas lidas da planilha em pesquisas publicáveis. Só os campos
  * agregáveis são mantidos; nomes, e-mails, títulos e anotações são descartados
- * aqui, antes da gravação no KV.
+ * aqui, antes da geração do JSON.
  */
 export function converterPlanilha(leitura, anoAtual = new Date().getFullYear()) {
   const avisos = criarAvisos()

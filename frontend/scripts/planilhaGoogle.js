@@ -38,6 +38,10 @@ export async function lerPlanilhaGoogle(env) {
   const gid = new URLSearchParams(link.hash.slice(1)).get('gid') ?? link.searchParams.get('gid')
   if (gid !== null && !/^\d+$/.test(gid)) throw new Error('Confira o gid da aba em URL_PLANILHA.')
 
+  // Planilhas já compartilhadas por link continuam legíveis sem credenciais.
+  // Com conta de serviço configurada, qualquer falha interrompe a publicação.
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) return lerAbaCompartilhada(id, gid)
+
   const token = await obterToken(env.GOOGLE_SERVICE_ACCOUNT_JSON)
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${id}`
   async function consultar(caminho, corpo) {
@@ -62,4 +66,46 @@ export async function lerPlanilhaGoogle(env) {
     valueRenderOption: 'FORMATTED_VALUE',
   })
   return dados.valueRanges?.[0]?.valueRange?.values ?? []
+}
+
+async function lerAbaCompartilhada(id, gid) {
+  const url = new URL(`https://docs.google.com/spreadsheets/d/${id}/export`)
+  url.searchParams.set('format', 'csv')
+  if (gid !== null) url.searchParams.set('gid', gid)
+  const resposta = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  if (!resposta.ok || !resposta.headers.get('content-type')?.startsWith('text/csv')) {
+    throw new Error('Aba indisponível. Confira URL_PLANILHA e o acesso de leitura da conta de serviço.')
+  }
+  return lerCsv(await resposta.text())
+}
+
+/** Linhas de um CSV (RFC 4180): campos entre aspas podem ter vírgulas, quebras de linha e aspas dobradas (""). */
+export function lerCsv(texto) {
+  const linhas = []
+  let linha = []
+  let campo = ''
+  let entreAspas = false
+
+  for (let indice = texto.charCodeAt(0) === 0xfeff ? 1 : 0; indice < texto.length; indice++) {
+    const caractere = texto[indice]
+    if (entreAspas) {
+      if (caractere !== '"') campo += caractere
+      else if (texto[indice + 1] === '"') campo += texto[++indice]
+      else entreAspas = false
+    } else if (caractere === '"') {
+      entreAspas = true
+    } else if (caractere === ',') {
+      linha.push(campo)
+      campo = ''
+    } else if (caractere === '\n' || caractere === '\r') {
+      if (caractere === '\r' && texto[indice + 1] === '\n') indice++
+      linhas.push([...linha, campo])
+      linha = []
+      campo = ''
+    } else {
+      campo += caractere
+    }
+  }
+  if (campo || linha.length > 0) linhas.push([...linha, campo])
+  return linhas
 }

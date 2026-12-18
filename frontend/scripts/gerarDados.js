@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises'
-import { obterPesquisas } from '../worker/sincronizar.js'
+import { obterPesquisas } from './sincronizar.js'
 
 // Executado no Actions depois do build. Somente o resultado filtrado entra no artefato.
 const pesquisas = await obterPesquisas(process.env)

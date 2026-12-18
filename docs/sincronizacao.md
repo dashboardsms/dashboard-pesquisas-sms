@@ -6,12 +6,10 @@ A conta de serviço recebe permissão de **Leitor** na planilha. A autenticaçã
 
 A conversão mantém ano, mês, situação, indicação de situação informada ou inferida, instituição, programa, natureza, distritos e unidades. O número de protocolo auxilia no tratamento de duplicatas. A última linha do mesmo protocolo prevalece. A conversão exclui linhas reservadas e descarta anotações, títulos, protocolos e colunas de identificação. Revise os campos publicados para evitar que textos livres revelem pessoas. Os logs de avisos mostram apenas tipo e quantidade.
 
-O Worker grava em `DADOS` na chave `base-sheets` quando o conteúdo muda. A versão estática gera `dados.json` em cada publicação. Uma aba vazia, um cabeçalho incompatível ou uma falha de autenticação impede a substituição da última base válida. Confira os logs da Cloudflare ou a etapa de geração no Actions.
+O GitHub Actions grava apenas o resultado filtrado em `dist/dados.json`. A etapa de publicação começa depois da validação. O site anterior é mantido se a planilha estiver inacessível, a aba não tiver registros válidos ou o cabeçalho for incompatível.
 
-## Ao migrar uma instalação existente
+## Instalações com leitura por link
 
-1. Valide os totais em um ambiente de teste. A versão do Worker desta branch usa uma chave nova no KV. A primeira consulta retorna 404 até que haja uma sincronização bem-sucedida.
-2. Para usar [somente o Pages](deploy.md), valide os dois segredos do Google no Actions e ative `DADOS_ESTATICOS`. Para usar o Worker, configure os segredos diretamente nele conforme o [README](../README.md).
-3. Verifique o site publicado e confirme que a rotina anterior deixou de ser necessária. Se a branch padrão ainda contiver o agendamento antigo de sincronização, desative-o antes de remover seus segredos. Mantenha `URL_PLANILHA` onde a nova rotina precisar dele.
-4. Remova a antiga `SENHA_IMPORTACAO` das configurações que já não a utilizam. Se a planilha tinha compartilhamento geral por link, restrinja-o assim que a nova leitura estiver validada e a rotina anterior estiver desligada.
-5. Se optar pelo Pages estático, desative o Worker antigo apenas depois de confirmar que nenhum outro site depende dele. Publicar o frontend por si só não altera uma instalação antiga do Worker.
+Quando apenas `URL_PLANILHA` está cadastrado, o processo usa a exportação CSV do próprio Google Sheets, preservando os valores exibidos. Esse modo é destinado a arquivos que podem ser lidos integralmente por quem tiver o link. Para migrar, adicione a conta de serviço como Leitor, cadastre `GOOGLE_SERVICE_ACCOUNT_JSON`, teste o workflow e restrinja o acesso geral no Google Sheets. Execute novamente para confirmar a leitura privada. Não publique a URL original em logs ou issues.
+
+Ao trocar a chave, substitua o segredo no GitHub antes de revogar a chave anterior. Use uma conta de serviço dedicada e exclua o acesso a arquivos que o painel não utiliza.

@@ -2,93 +2,69 @@
 
 Painel público da Secretaria Municipal de Saúde. Exibe pesquisas cadastradas, em execução e finalizadas, com filtros por ano e mês. A Escola mantém os registros no Google Sheets. O painel é somente para consulta.
 
-## Escolha a hospedagem
+[**Abrir o painel publicado**](https://dashboardsms.github.io/dashboard-pesquisas-sms/)
 
-| Opção | Como os dados chegam ao painel | Por onde começar |
-| --- | --- | --- |
-| GitHub Pages e Actions, sem Cloudflare | O Actions consulta a API do Google Sheets e publica o site com um arquivo JSON filtrado. O agendamento na branch padrão solicita duas atualizações por hora. | Faça os passos 2 e 3 e siga o [guia do GitHub Pages](docs/deploy.md). Dispensa instalação local. |
-| Cloudflare Workers e KV | O Worker serve o site, consulta a API do Google Sheets a cada cinco minutos e guarda a última base válida. | Siga os passos 1 a 5 abaixo. |
+## Como hospedar uma cópia no GitHub Pages
 
-O navegador verifica a base a cada minuto enquanto a aba está visível. A publicação pelo Pages também pode usar um Worker já hospedado. Se estiver atualizando uma instalação, leia as [orientações de migração](docs/sincronizacao.md) antes de trocar a fonte.
+O GitHub Actions lê o Google Sheets e gera o arquivo público `dados.json` junto com o site. O GitHub Pages serve os arquivos estáticos. Para hospedar, você precisa de um repositório com Actions e Pages disponíveis e acesso à planilha. Todo o processo pode ser feito pelo navegador.
 
-## 1. Preparar o computador para a Cloudflare
+### 1. Preparar o repositório
 
-Instale [Git](https://git-scm.com/downloads) e [Node.js 24](https://nodejs.org/) com npm. Tenha acesso a uma [conta Cloudflare](https://dash.cloudflare.com/) e a um projeto no [Google Cloud](https://console.cloud.google.com/). Os comandos abaixo usam Bash, disponível também no Git Bash para Windows.
+1. Faça um fork do [projeto](https://github.com/dashboardsms/dashboard-pesquisas-sms) na sua conta ou organização. Mantenha `main` como branch padrão. Para outro nome, ajuste as condições e o gatilho de publicação em [deploy-pages.yml](.github/workflows/deploy-pages.yml).
+2. Na aba **Actions**, habilite os workflows do fork, se solicitado.
+3. Em **Settings → Pages → Build and deployment → Source**, selecione **GitHub Actions**. Em **Settings → Environments → github-pages**, se houver regras de publicação, confirme que a `main` está autorizada.
+4. Os segredos do repositório original não são copiados para o fork. Configure os seus nos passos seguintes.
 
-```bash
-git clone --branch dev https://github.com/dashboardsms/dashboard-pesquisas-sms.git
-cd dashboard-pesquisas-sms/frontend
-node --version
-npm ci
-npm test
-npm run lint
-```
-
-Mantenha o terminal em `frontend/` para os próximos passos. Os testes usam dados fictícios e dispensam credenciais.
-
-## 2. Preparar a planilha
+### 2. Preparar a planilha
 
 1. Abra uma planilha nativa do Google Sheets. Para começar do zero, copie a linha de cabeçalhos em [Formato dos dados](docs/dados/README.md) e cole em A1. Inclua ao menos uma pesquisa válida.
 2. Em **Arquivo → Configurações**, escolha a localidade Brasil. Formate as datas como `DD/MM/AAAA` e os números de protocolo como texto simples.
 3. Selecione a aba desejada e copie o endereço da barra do navegador, incluindo o `gid`. Exemplo de formato válido é `https://docs.google.com/spreadsheets/d/ID_DA_PLANILHA/edit#gid=0`. Sem `gid`, o painel lê a primeira aba.
 4. Revise os campos exibidos, especialmente instituição, programa, distrito e unidade. Qualquer pessoa pode consultar o JSON publicado, inclusive os registros individuais que alimentam os gráficos. Não coloque dados pessoais nesses campos.
 
-## 3. Autorizar a leitura no Google Cloud
+### 3. Autorizar a leitura de uma planilha privada (recomendado)
 
 1. Selecione o projeto no console e [ative a Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
 2. Abra [IAM e administrador → Contas de serviço](https://console.cloud.google.com/iam-admin/serviceaccounts). Crie uma conta exclusiva para o painel, por exemplo `painel-sms`. Não é necessário conceder papéis no projeto.
 3. Abra a conta criada e copie o e-mail que termina em `iam.gserviceaccount.com`. No Google Sheets, clique em **Compartilhar** e adicione esse e-mail como **Leitor**. Mantenha o acesso geral **Restrito**.
 4. Na conta de serviço, abra **Chaves → Adicionar chave → Criar nova chave → JSON**. Guarde o arquivo fora do repositório, por exemplo em `$HOME/painel-sms.json`. Se a organização bloquear a criação de chaves, solicite ao administrador uma credencial permitida para esta integração.
 
-Para hospedar sem Cloudflare, continue no [guia do GitHub Pages](docs/deploy.md).
-
 **Proteja a chave.** Não a envie ao GitHub, ao diretório `public/`, a variáveis `VITE_*` nem ao navegador. A conta tem acesso ao arquivo inteiro, mesmo que o painel consulte apenas uma aba. Se necessário, use uma planilha separada contendo só os campos indispensáveis.
 
-## 4. Criar o armazenamento e publicar na Cloudflare
+### 4. Cadastrar os segredos no GitHub
 
-No terminal em `frontend/`, autentique-se e confirme a conta que receberá a aplicação.
+No repositório, abra **Settings → Secrets and variables → Actions → Secrets → New repository secret**. Cadastre cada valor separadamente, sem aspas externas.
 
-```bash
-npx wrangler login
-npx wrangler whoami
-npx wrangler kv namespace create DADOS
-```
+| Nome | Valor |
+| --- | --- |
+| `URL_PLANILHA` | Endereço completo da aba copiado no passo 2. Obrigatório. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Conteúdo integral do arquivo JSON do passo 3. Necessário para a API v4 com planilha privada. |
 
-Copie o `id` retornado pelo último comando. Edite [frontend/wrangler.jsonc](frontend/wrangler.jsonc) antes de publicar.
+Para uma planilha **já compartilhada por link e que só contenha informações públicas**, é possível usar apenas `URL_PLANILHA`. Nesse caso, o Actions lê a exportação CSV do próprio Google Sheets. Qualquer pessoa com o link pode ler o arquivo original inteiro. Se houver informações pessoais, mantenha o compartilhamento restrito e use a conta de serviço. Uma credencial inválida interrompe a execução sem tentar leitura anônima.
 
-- Em `kv_namespaces`, substitua o `id` existente pelo seu. Mantenha o nome do binding `DADOS`. Em uma atualização da mesma instalação, reutilize o namespace atual.
-- Em `name`, escolha um nome livre na conta. Para testar a `dev` sem afetar um painel existente, use outro nome, como `dashboard-pesquisas-sms-dev`, e outro namespace.
-- Em `vars.ORIGENS_PERMITIDAS`, use `""` se o site e a API ficarem no mesmo Worker. Para servir o site também em outro domínio, veja [GitHub Pages](docs/deploy.md).
+### 5. Publicar e validar
 
-Salve o arquivo e execute os comandos abaixo. No primeiro deploy, conclua o cadastro do subdomínio `workers.dev` se o Wrangler solicitar. Copie a URL que ele mostrar.
+1. Abra **Actions → Deploy frontend to GitHub Pages → Run workflow**. Escolha `main` e confirme em **Run workflow**.
+2. Abra a execução. A etapa **Gerar dados públicos do Google Sheets** informa o total de pesquisas. Confira se os jobs `build` e `deploy` concluíram com sucesso.
+3. Clique na URL exibida no resumo de `deploy`. O padrão é `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`. O caminho da aplicação é configurado automaticamente.
+4. Acrescente `dados.json` à URL do site. Compare a quantidade de entradas em `pesquisas` com o painel sem filtros. Confira se os campos são adequados à divulgação pública.
+5. Para testar a atualização, altere a situação de uma pesquisa em uma planilha de teste e repita o passo 1. Verifique a mudança no indicador e depois desfaça a edição.
 
-```bash
-npm run deploy
-npx wrangler secret put URL_PLANILHA
-npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < "$HOME/painel-sms.json"
-```
+## Como atualizar
 
-Quando o segundo comando pedir o valor, cole o link da aba sem aspas. Ajuste o caminho do último comando para o JSON baixado no passo 3. Os dois segredos pertencem ao Worker. Se preferir, cadastre-os em **Workers & Pages → seu Worker → Settings → Variables and Secrets** como **Secret**, usando o JSON completo no segundo campo.
-
-## 5. Conferir a primeira atualização
-
-1. Abra a URL do Worker. Até a primeira execução bem-sucedida, o painel mostra “Aguardando a primeira sincronização com o Google Sheets”. O agendamento pode levar alguns minutos para ser ativado.
-2. Execute `npx wrangler tail` e acompanhe o próximo ciclo. Procure a contagem de pesquisas publicadas. Use `Ctrl+C` para sair.
-3. Acesse `https://SEU-WORKER.SEU-SUBDOMINIO.workers.dev/api/dados`, substituindo o domínio pelo recebido. Confira `atualizadoEm` e `pesquisas`. Compare os totais com a aba selecionada.
-4. Em uma planilha de teste, altere uma situação e confira o indicador após o próximo ciclo. Sem mudanças nos dados públicos, o horário permanece igual.
-
-Para atualizar o código, rode `npm ci` e `npm run deploy` em `frontend/` com a configuração da instalação. Para atualizar os dados, basta editar o Google Sheets.
+- **Dados** — edite a planilha. O workflow solicita uma execução a cada 15 minutos, sujeita a atrasos do GitHub. O painel aberto verifica o JSON a cada minuto enquanto a aba estiver visível. A data do cabeçalho indica a geração da base publicada.
+- **Código** — um push em `dev` que altere `frontend/` ou o workflow testa a aplicação e a leitura da planilha. A publicação ocorre pela `main` quando os mesmos caminhos mudam. Também é possível executar o workflow manualmente na `main`.
+- **Falhas** — se a planilha não puder ser lida, não tiver pesquisas válidas ou tiver cabeçalhos incompatíveis, a execução falha antes do deploy. O site anterior continua disponível.
 
 ## Problemas comuns
 
 | Sintoma | O que conferir |
 | --- | --- |
-| Erro de namespace no deploy | Confira a conta em `wrangler whoami` e o ID em `kv_namespaces`. |
-| `/api/dados` responde 404 | Ainda não há uma base sincronizada. Verifique o Cron Trigger e os logs do Worker. |
-| Autenticação do Google falha | Confira o JSON completo, a validade da chave e os dois segredos no Worker correto. |
-| Google Sheets responde 403 ou 404 | Confira a API no projeto, o endereço da planilha e o compartilhamento com o `client_email` do JSON. |
-| Aba vazia ou cabeçalho inválido | Confira o `gid` e os [nomes das colunas](docs/dados/README.md) nas dez primeiras linhas. A última base válida é preservada. |
-| Site abre sem dados no GitHub Pages | Verifique `API_URL` e `ORIGENS_PERMITIDAS` e refaça a publicação do frontend. |
+| Workflow ausente ou sem execução agendada | Habilite Actions, confira a branch padrão e verifique se o agendamento está ativo. |
+| Falha na leitura ou resposta 403/404 do Google | Confira a URL, o `gid`, a ativação da API, a validade da chave e o acesso de Leitor para o `client_email`. |
+| Aba vazia ou cabeçalho inválido | Confira a [linha de cabeçalho](docs/dados/README.md) e os registros abaixo dela. |
+| Deploy bloqueado | Execute pela `main` e confira as [regras do ambiente](docs/deploy.md). |
+| Site sem dados | Confirme o endereço no resumo do deploy e abra `dados.json` na mesma subpasta. |
 
 ## Documentação
 

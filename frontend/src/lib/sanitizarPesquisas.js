@@ -1,6 +1,6 @@
 import { NATUREZAS, SITUACOES } from '../types/pesquisa.js'
 
-// Usado pelo Worker antes de gravar: recria cada pesquisa só com os campos
+// Usado antes de publicar: recria cada pesquisa só com os campos
 // conhecidos, para que nada além deles chegue à base pública.
 
 const LIMITE_PESQUISAS = 20_000
